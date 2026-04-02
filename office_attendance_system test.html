@@ -1,0 +1,514 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans, 'Inter', sans-serif); }
+  .app { padding: 1rem 0; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.5rem; border-bottom: 0.5px solid var(--color-border-tertiary); padding-bottom: 0; }
+  .tab { padding: 8px 18px; font-size: 13px; font-weight: 500; border: none; background: none; cursor: pointer; color: var(--color-text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab.active { color: var(--color-text-primary); border-bottom: 2px solid var(--color-text-primary); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .employee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .emp-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem; cursor: pointer; transition: border-color 0.15s; }
+  .emp-card:hover { border-color: var(--color-border-secondary); }
+  .emp-card.selected { border: 2px solid #378ADD; }
+  .emp-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 13px; flex-shrink: 0; }
+  .emp-name { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+  .emp-role { font-size: 12px; color: var(--color-text-secondary); margin-top: 1px; }
+  .status-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 20px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-present { background: #EAF3DE; color: #3B6D11; }
+  .status-present .status-dot { background: #639922; }
+  .status-out { background: #FAEEDA; color: #854F0B; }
+  .status-out .status-dot { background: #BA7517; }
+  .status-late { background: #FCEBEB; color: #A32D2D; }
+  .status-late .status-dot { background: #E24B4A; }
+  .status-left { background: #F1EFE8; color: #5F5E5A; }
+  .status-left .status-dot { background: #888780; }
+  .status-absent { background: #FBEAF0; color: #993556; }
+  .status-absent .status-dot { background: #D4537E; }
+  .time-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 12px; }
+  .time-row:last-child { border-bottom: none; }
+  .time-label { color: var(--color-text-secondary); }
+  .time-val { font-weight: 500; color: var(--color-text-primary); }
+  .time-val.late { color: #E24B4A; }
+  .time-val.ok { color: #639922; }
+  .detail-panel { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .panel-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.25rem; }
+  .action-btn { padding: 7px 14px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); cursor: pointer; transition: background 0.15s; }
+  .action-btn:hover { background: var(--color-background-tertiary); }
+  .action-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .action-btn.danger { border-color: #E24B4A; color: #A32D2D; }
+  .action-btn.success { border-color: #639922; color: #3B6D11; }
+  .action-btn.warn { border-color: #BA7517; color: #854F0B; }
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .tl-item { display: flex; gap: 12px; padding: 8px 0; }
+  .tl-line { display: flex; flex-direction: column; align-items: center; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .tl-connector { width: 1px; flex: 1; background: var(--color-border-tertiary); margin: 2px 0; min-height: 16px; }
+  .tl-content { flex: 1; padding-bottom: 4px; }
+  .tl-event { font-size: 13px; color: var(--color-text-primary); font-weight: 500; }
+  .tl-time { font-size: 11px; color: var(--color-text-secondary); margin-top: 1px; }
+  .tl-note { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; font-style: italic; }
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; }
+  .metric-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .metric-value { font-size: 18px; font-weight: 500; color: var(--color-text-primary); }
+  .metric-value.bad { color: #E24B4A; }
+  .metric-value.good { color: #639922; }
+  .history-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .history-table th { text-align: left; padding: 8px 10px; color: var(--color-text-secondary); font-weight: 500; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .history-table td { padding: 8px 10px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+  .history-table tr:last-child td { border-bottom: none; }
+  .emp-select { padding: 7px 10px; font-size: 13px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); }
+  .add-emp-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-label { font-size: 11px; color: var(--color-text-secondary); font-weight: 500; }
+  .form-input { padding: 7px 10px; font-size: 13px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); width: 160px; }
+  .today-badge { font-size: 11px; color: var(--color-text-secondary); background: var(--color-background-secondary); padding: 4px 10px; border-radius: 20px; border: 0.5px solid var(--color-border-tertiary); }
+  .empty-state { text-align: center; padding: 2rem; color: var(--color-text-secondary); font-size: 13px; }
+  .summary-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 1.5rem; padding: 12px 16px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); }
+  .sum-item { font-size: 12px; color: var(--color-text-secondary); }
+  .sum-item strong { color: var(--color-text-primary); font-weight: 500; }
+  .notice { font-size: 12px; padding: 8px 12px; border-radius: var(--border-radius-md); margin-bottom: 12px; }
+  .notice.warn { background: #FAEEDA; color: #854F0B; }
+  .notice.danger { background: #FCEBEB; color: #A32D2D; }
+  .notice.info { background: #E6F1FB; color: #185FA5; }
+</style>
+
+<div class="app">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem;">
+    <div>
+      <div style="font-size:20px; font-weight:500; color:var(--color-text-primary);">Attendance system</div>
+      <div style="font-size:12px; color:var(--color-text-secondary); margin-top:2px;">Office hours: 11:00 AM – 7:00 PM</div>
+    </div>
+    <div class="today-badge" id="clock">--</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')">Today</button>
+    <button class="tab" onclick="switchTab('history')">History</button>
+    <button class="tab" onclick="switchTab('manage')">Manage employees</button>
+  </div>
+
+  <!-- TODAY TAB -->
+  <div class="section active" id="tab-today">
+    <div class="summary-bar" id="summary-bar"></div>
+    <div class="employee-grid" id="emp-grid"></div>
+    <div class="detail-panel" id="detail-panel" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title" id="detail-name">-</div>
+        <span id="detail-status-badge"></span>
+      </div>
+      <div id="detail-notice"></div>
+      <div class="metrics-row" id="detail-metrics"></div>
+      <div class="action-row" id="action-row"></div>
+      <div style="font-size:12px; font-weight:500; color:var(--color-text-secondary); margin-bottom:8px;">Today's timeline</div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div class="section" id="tab-history">
+    <div style="display:flex; gap:10px; margin-bottom:1.25rem; flex-wrap:wrap; align-items:center;">
+      <select class="emp-select" id="hist-emp-select" onchange="renderHistory()"><option value="">All employees</option></select>
+      <input type="date" class="emp-select" id="hist-date" onchange="renderHistory()">
+    </div>
+    <div class="detail-panel">
+      <table class="history-table" id="history-table">
+        <thead><tr>
+          <th>Employee</th><th>Date</th><th>Entry</th><th>Out (personal)</th><th>Return</th><th>Exit</th><th>Working hrs</th><th>Status</th>
+        </tr></thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MANAGE TAB -->
+  <div class="section" id="tab-manage">
+    <div class="detail-panel">
+      <div style="font-size:13px; font-weight:500; margin-bottom:12px; color:var(--color-text-secondary);">Add new employee</div>
+      <div class="add-emp-form">
+        <div class="form-group">
+          <span class="form-label">Full name</span>
+          <input class="form-input" id="new-name" placeholder="e.g. Priya Sharma">
+        </div>
+        <div class="form-group">
+          <span class="form-label">Role / department</span>
+          <input class="form-input" id="new-role" placeholder="e.g. Designer">
+        </div>
+        <button class="action-btn success" onclick="addEmployee()">Add employee</button>
+      </div>
+    </div>
+    <div class="employee-grid" id="manage-grid"></div>
+  </div>
+</div>
+
+<script>
+const OFFICE_START = 11 * 60;
+const OFFICE_END = 19 * 60;
+const LATE_GRACE = 15;
+
+const COLORS = [
+  ['#E6F1FB','#185FA5'],['#EAF3DE','#3B6D11'],['#FAEEDA','#854F0B'],
+  ['#EEEDFE','#3C3489'],['#FAECE7','#993C1D'],['#FBEAF0','#993556'],
+  ['#E1F5EE','#0F6E56'],['#F1EFE8','#444441']
+];
+
+let employees = JSON.parse(localStorage.getItem('att_employees') || 'null') || [
+  {id:1, name:'Arjun Mehta', role:'Product Manager'},
+  {id:2, name:'Priya Sharma', role:'UI Designer'},
+  {id:3, name:'Rahul Verma', role:'Backend Dev'},
+  {id:4, name:'Sneha Patel', role:'QA Engineer'},
+];
+
+let records = JSON.parse(localStorage.getItem('att_records') || '{}');
+let selectedEmp = null;
+
+function save() {
+  localStorage.setItem('att_employees', JSON.stringify(employees));
+  localStorage.setItem('att_records', JSON.stringify(records));
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.toISOString().split('T')[0];
+}
+
+function nowMin() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function nowStr() {
+  const d = new Date();
+  return d.toTimeString().slice(0,5);
+}
+
+function minToStr(m) {
+  if (m == null) return '-';
+  const h = Math.floor(m / 60), mn = m % 60;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hh = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+  return `${hh}:${String(mn).padStart(2,'0')} ${ampm}`;
+}
+
+function durStr(mins) {
+  if (!mins && mins !== 0) return '-';
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function getRecord(empId, date) {
+  if (!records[date]) records[date] = {};
+  if (!records[date][empId]) records[date][empId] = {entryTime:null,outTimes:[],returnTimes:[],exitTime:null,events:[]};
+  return records[date][empId];
+}
+
+function initials(name) {
+  return name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+}
+
+function empColor(idx) { return COLORS[idx % COLORS.length]; }
+
+function getStatus(rec) {
+  if (!rec.entryTime) return {key:'absent', label:'Absent'};
+  if (rec.exitTime) return {key:'left', label:'Left office'};
+  const curOut = rec.outTimes.length > rec.returnTimes.length;
+  if (curOut) return {key:'out', label:'Out (personal)'};
+  const late = rec.entryTime > OFFICE_START + LATE_GRACE;
+  if (late) return {key:'late', label:'Late arrival'};
+  return {key:'present', label:'Present'};
+}
+
+function calcWorkingHours(rec) {
+  if (!rec.entryTime) return null;
+  const end = rec.exitTime || nowMin();
+  let total = end - rec.entryTime;
+  rec.outTimes.forEach((ot, i) => {
+    const rt = rec.returnTimes[i] || nowMin();
+    total -= (rt - ot);
+  });
+  return Math.max(0, total);
+}
+
+function renderClock() {
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',hour12:true}) + ' · ' + d.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+}
+
+function renderSummary() {
+  const today = todayKey();
+  let present=0, absent=0, out=0, late=0, left=0;
+  employees.forEach(e => {
+    const rec = getRecord(e.id, today);
+    const st = getStatus(rec);
+    if (st.key === 'absent') absent++;
+    else if (st.key === 'out') out++;
+    else if (st.key === 'late') late++;
+    else if (st.key === 'left') left++;
+    else present++;
+  });
+  document.getElementById('summary-bar').innerHTML = `
+    <div class="sum-item"><strong>${employees.length}</strong> total</div>
+    <div class="sum-item" style="color:#3B6D11"><strong>${present}</strong> present</div>
+    <div class="sum-item" style="color:#854F0B"><strong>${out}</strong> out (personal)</div>
+    <div class="sum-item" style="color:#E24B4A"><strong>${late}</strong> late</div>
+    <div class="sum-item" style="color:#888780"><strong>${left}</strong> left</div>
+    <div class="sum-item" style="color:#D4537E"><strong>${absent}</strong> absent</div>`;
+}
+
+function renderGrid() {
+  const today = todayKey();
+  const grid = document.getElementById('emp-grid');
+  grid.innerHTML = employees.map((e,i) => {
+    const rec = getRecord(e.id, today);
+    const st = getStatus(rec);
+    const wh = calcWorkingHours(rec);
+    const [bg, fg] = empColor(i);
+    return `<div class="emp-card${selectedEmp===e.id?' selected':''}" onclick="selectEmp(${e.id})">
+      <div class="emp-header">
+        <div class="avatar" style="background:${bg};color:${fg}">${initials(e.name)}</div>
+        <div><div class="emp-name">${e.name}</div><div class="emp-role">${e.role}</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="status-badge status-${st.key}"><span class="status-dot"></span>${st.label}</span>
+        <span style="font-size:11px;color:var(--color-text-secondary)">${wh!==null?durStr(wh):'-'}</span>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="time-row"><span class="time-label">Entry</span><span class="time-val${rec.entryTime&&rec.entryTime>OFFICE_START+LATE_GRACE?' late':' ok'}">${minToStr(rec.entryTime)}</span></div>
+        <div class="time-row"><span class="time-label">Exit</span><span class="time-val">${minToStr(rec.exitTime)}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectEmp(id) {
+  selectedEmp = id;
+  renderGrid();
+  renderDetail();
+}
+
+function renderDetail() {
+  const panel = document.getElementById('detail-panel');
+  if (!selectedEmp) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const emp = employees.find(e=>e.id===selectedEmp);
+  const today = todayKey();
+  const rec = getRecord(emp.id, today);
+  const st = getStatus(rec);
+  const wh = calcWorkingHours(rec);
+
+  document.getElementById('detail-name').textContent = emp.name + ' — ' + emp.role;
+  document.getElementById('detail-status-badge').innerHTML = `<span class="status-badge status-${st.key}"><span class="status-dot"></span>${st.label}</span>`;
+
+  const noticeEl = document.getElementById('detail-notice');
+  noticeEl.innerHTML = '';
+  if (rec.entryTime && rec.entryTime > OFFICE_START + LATE_GRACE) {
+    const lateBy = rec.entryTime - OFFICE_START;
+    noticeEl.innerHTML = `<div class="notice danger">Late by ${durStr(lateBy)} (arrived at ${minToStr(rec.entryTime)}, office starts at 11:00 AM)</div>`;
+  }
+  if (rec.outTimes.length > rec.returnTimes.length) {
+    const outSince = rec.outTimes[rec.outTimes.length-1];
+    noticeEl.innerHTML += `<div class="notice warn">Currently out for personal work since ${minToStr(outSince)}</div>`;
+  }
+  if (!rec.entryTime) {
+    noticeEl.innerHTML += `<div class="notice info">Not yet arrived — mark entry to begin tracking</div>`;
+  }
+
+  let totalOut = 0;
+  rec.outTimes.forEach((ot,i) => { totalOut += (rec.returnTimes[i]||nowMin()) - ot; });
+
+  document.getElementById('detail-metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Entry time</div><div class="metric-value${rec.entryTime&&rec.entryTime>OFFICE_START+LATE_GRACE?' bad':''}"> ${minToStr(rec.entryTime)}</div></div>
+    <div class="metric"><div class="metric-label">Working hours</div><div class="metric-value${wh!==null&&wh<480?' bad':' good'}">${wh!==null?durStr(wh):'-'}</div></div>
+    <div class="metric"><div class="metric-label">Out (personal)</div><div class="metric-value">${totalOut>0?durStr(totalOut):'-'}</div></div>
+    <div class="metric"><div class="metric-label">Exit time</div><div class="metric-value">${minToStr(rec.exitTime)}</div></div>`;
+
+  const isOut = rec.outTimes.length > rec.returnTimes.length;
+  const ar = document.getElementById('action-row');
+  ar.innerHTML = '';
+  if (!rec.entryTime) {
+    ar.innerHTML += `<button class="action-btn success" onclick="markEntry()">Mark entry</button>`;
+  }
+  if (rec.entryTime && !rec.exitTime) {
+    if (!isOut) {
+      ar.innerHTML += `<button class="action-btn warn" onclick="markOut()">Going out (personal)</button>`;
+    } else {
+      ar.innerHTML += `<button class="action-btn success" onclick="markReturn()">Returned to office</button>`;
+    }
+    ar.innerHTML += `<button class="action-btn danger" onclick="markExit()">Mark office exit</button>`;
+  }
+  if (rec.entryTime) {
+    ar.innerHTML += `<button class="action-btn" onclick="resetRecord()">Reset today</button>`;
+  }
+
+  renderTimeline(rec);
+}
+
+function renderTimeline(rec) {
+  const tl = document.getElementById('timeline');
+  if (!rec.events || rec.events.length === 0) {
+    tl.innerHTML = '<div class="empty-state">No events recorded yet</div>';
+    return;
+  }
+  const dotColors = {entry:'#639922', out:'#BA7517', return:'#378ADD', exit:'#888780', late:'#E24B4A'};
+  tl.innerHTML = rec.events.map((ev, i) => `
+    <div class="tl-item">
+      <div class="tl-line">
+        <div class="tl-dot" style="background:${dotColors[ev.type]||'#888'}"></div>
+        ${i<rec.events.length-1?'<div class="tl-connector"></div>':''}
+      </div>
+      <div class="tl-content">
+        <div class="tl-event">${ev.label}</div>
+        <div class="tl-time">${ev.timeStr}${ev.note?` · ${ev.note}`:''}</div>
+      </div>
+    </div>`).join('');
+}
+
+function pushEvent(rec, type, label, note) {
+  if (!rec.events) rec.events = [];
+  rec.events.push({type, label, timeStr: nowStr() + ' (' + minToStr(nowMin()) + ')', note: note||''});
+}
+
+function markEntry() {
+  const rec = getRecord(selectedEmp, todayKey());
+  rec.entryTime = nowMin();
+  const late = rec.entryTime > OFFICE_START + LATE_GRACE;
+  pushEvent(rec, late?'late':'entry', late?`Arrived late at ${minToStr(rec.entryTime)}`:`Entry at ${minToStr(rec.entryTime)}`, late?`${durStr(rec.entryTime-OFFICE_START)} after office start`:'');
+  save(); renderAll();
+}
+
+function markOut() {
+  const rec = getRecord(selectedEmp, todayKey());
+  rec.outTimes.push(nowMin());
+  pushEvent(rec, 'out', `Left for personal work`, `at ${minToStr(nowMin())}`);
+  save(); renderAll();
+}
+
+function markReturn() {
+  const rec = getRecord(selectedEmp, todayKey());
+  const outTime = rec.outTimes[rec.returnTimes.length];
+  const dur = nowMin() - outTime;
+  rec.returnTimes.push(nowMin());
+  pushEvent(rec, 'return', `Returned from personal work`, `after ${durStr(dur)} away`);
+  save(); renderAll();
+}
+
+function markExit() {
+  const rec = getRecord(selectedEmp, todayKey());
+  if (rec.outTimes.length > rec.returnTimes.length) {
+    rec.returnTimes.push(nowMin());
+    pushEvent(rec, 'return', 'Auto-returned (exit)', '');
+  }
+  rec.exitTime = nowMin();
+  const wh = calcWorkingHours(rec);
+  const early = rec.exitTime < OFFICE_END;
+  pushEvent(rec, 'exit', `Left office at ${minToStr(rec.exitTime)}`, `Total working: ${durStr(wh)}${early?' (early exit)':''}`);
+  save(); renderAll();
+}
+
+function resetRecord() {
+  const today = todayKey();
+  if (records[today]) delete records[today][selectedEmp];
+  save(); renderAll();
+}
+
+function renderAll() {
+  renderSummary();
+  renderGrid();
+  renderDetail();
+}
+
+function addEmployee() {
+  const name = document.getElementById('new-name').value.trim();
+  const role = document.getElementById('new-role').value.trim();
+  if (!name) return;
+  const id = Date.now();
+  employees.push({id, name, role: role||'Employee'});
+  document.getElementById('new-name').value = '';
+  document.getElementById('new-role').value = '';
+  save();
+  renderManage();
+  renderGrid();
+  renderSummary();
+  const sel = document.getElementById('hist-emp-select');
+  sel.innerHTML = '<option value="">All employees</option>' + employees.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+}
+
+function removeEmployee(id) {
+  employees = employees.filter(e=>e.id!==id);
+  if (selectedEmp === id) { selectedEmp = null; document.getElementById('detail-panel').style.display='none'; }
+  save();
+  renderManage();
+  renderGrid();
+  renderSummary();
+}
+
+function renderManage() {
+  const grid = document.getElementById('manage-grid');
+  grid.innerHTML = employees.map((e,i) => {
+    const [bg, fg] = empColor(i);
+    return `<div class="emp-card">
+      <div class="emp-header">
+        <div class="avatar" style="background:${bg};color:${fg}">${initials(e.name)}</div>
+        <div style="flex:1"><div class="emp-name">${e.name}</div><div class="emp-role">${e.role}</div></div>
+        <button class="action-btn danger" onclick="removeEmployee(${e.id})" style="font-size:11px;padding:4px 8px;">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const dateFilter = document.getElementById('hist-date').value;
+  const empFilter = parseInt(document.getElementById('hist-emp-select').value) || null;
+  const tbody = document.getElementById('history-body');
+  let rows = [];
+
+  const dates = dateFilter ? [dateFilter] : Object.keys(records).sort().reverse().slice(0,30);
+  dates.forEach(date => {
+    if (!records[date]) return;
+    employees.forEach(e => {
+      if (empFilter && e.id !== empFilter) return;
+      const rec = records[date][e.id];
+      if (!rec) return;
+      const st = getStatus(rec);
+      const wh = calcWorkingHours(rec);
+      let totalOut = 0;
+      rec.outTimes.forEach((ot,i)=>{ totalOut += (rec.returnTimes[i]||rec.exitTime||nowMin())-ot; });
+      rows.push(`<tr>
+        <td>${e.name}</td>
+        <td>${date}</td>
+        <td class="${rec.entryTime&&rec.entryTime>OFFICE_START+LATE_GRACE?'bad':''}" style="color:${rec.entryTime&&rec.entryTime>OFFICE_START+LATE_GRACE?'#E24B4A':'inherit'}">${minToStr(rec.entryTime)}</td>
+        <td>${rec.outTimes.map(minToStr).join(', ')||'-'}</td>
+        <td>${rec.returnTimes.map(minToStr).join(', ')||'-'}</td>
+        <td>${minToStr(rec.exitTime)}</td>
+        <td style="color:${wh!==null&&wh<480?'#E24B4A':'#639922'};font-weight:500">${wh!==null?durStr(wh):'-'}</td>
+        <td><span class="status-badge status-${st.key}">${st.label}</span></td>
+      </tr>`);
+    });
+  });
+
+  tbody.innerHTML = rows.length > 0 ? rows.join('') : '<tr><td colspan="8" class="empty-state" style="text-align:center;padding:1.5rem;">No records found</td></tr>';
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{ t.classList.toggle('active', ['today','history','manage'][i]===tab); });
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if (tab==='history') {
+    const sel = document.getElementById('hist-emp-select');
+    sel.innerHTML = '<option value="">All employees</option>' + employees.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+    document.getElementById('hist-date').value = todayKey();
+    renderHistory();
+  }
+  if (tab==='manage') renderManage();
+}
+
+renderClock();
+setInterval(()=>{ renderClock(); if(document.getElementById('tab-today').classList.contains('active')) renderAll(); }, 30000);
+renderAll();
+</script>
